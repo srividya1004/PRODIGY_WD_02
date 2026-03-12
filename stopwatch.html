@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stopwatch App</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:#0a0a0f; --panel:#12121a; --border:#1e1e30;
+      --accent:#00f5c4; --accent2:#7b5cff;
+      --text:#e8e8f0; --muted:#555570; --lap-bg:#0e0e1a; --danger:#ff4d6d;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{
+      background:var(--bg);color:var(--text);
+      font-family:'Rajdhani',sans-serif;
+      min-height:100vh;display:flex;align-items:center;justify-content:center;
+      background-image:linear-gradient(rgba(0,245,196,0.03) 1px,transparent 1px),
+                       linear-gradient(90deg,rgba(0,245,196,0.03) 1px,transparent 1px);
+      background-size:40px 40px;overflow-x:hidden;
+    }
+
+    /* ── MAIN CONTAINER ── */
+    .container{
+      width:380px;background:var(--panel);border:1px solid var(--border);
+      border-radius:20px;padding:32px 28px;
+      box-shadow:0 0 60px rgba(0,245,196,0.06),0 20px 60px rgba(0,0,0,0.5);
+      position:relative;z-index:1;
+    }
+
+    /* ── MODE TOGGLE ── */
+    .mode-toggle{
+      display:flex;gap:0;margin-bottom:22px;
+      background:#0a0a14;border-radius:50px;padding:4px;border:1px solid var(--border);
+    }
+    .mode-btn{
+      flex:1;padding:8px;border-radius:50px;border:none;
+      font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;
+      letter-spacing:2px;text-transform:uppercase;cursor:pointer;
+      background:transparent;color:var(--muted);transition:all .2s;
+    }
+    .mode-btn.active{background:var(--accent);color:#000;}
+
+    .title{text-align:center;font-size:13px;font-weight:600;letter-spacing:4px;
+           text-transform:uppercase;color:var(--accent);margin-bottom:20px;opacity:.8;}
+
+    /* ── COUNTDOWN SETUP ── */
+    #countdown-setup{display:none;margin-bottom:18px;}
+    .cd-inputs{display:flex;gap:8px;justify-content:center;align-items:center;}
+    .cd-input-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;}
+    .cd-input-wrap label{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+    .cd-input{
+      width:64px;background:#0a0a14;border:1px solid var(--border);
+      color:var(--text);font-family:'Share Tech Mono',monospace;font-size:24px;
+      text-align:center;border-radius:10px;padding:8px 4px;outline:none;
+      transition:border-color .2s;
+    }
+    .cd-input:focus{border-color:var(--accent);}
+    .cd-sep{font-family:'Share Tech Mono',monospace;font-size:24px;color:var(--muted);padding-bottom:14px;}
+
+    /* ── RING DISPLAY ── */
+    .display-ring{position:relative;width:220px;height:220px;margin:0 auto 24px;}
+    .ring-svg{position:absolute;top:0;left:0;width:100%;height:100%;transform:rotate(-90deg);}
+    .ring-track{fill:none;stroke:var(--border);stroke-width:3;}
+    .ring-progress{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;
+                   stroke-dasharray:628;stroke-dashoffset:628;
+                   transition:stroke-dashoffset .1s linear, stroke .3s;
+                   filter:drop-shadow(0 0 6px var(--accent));}
+    .display-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+    #time-display{font-family:'Share Tech Mono',monospace;font-size:38px;color:var(--text);letter-spacing:2px;}
+    #ms-display{font-family:'Share Tech Mono',monospace;font-size:20px;color:var(--accent);margin-top:2px;letter-spacing:2px;}
+    #mode-label{font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-top:6px;}
+
+    /* Countdown urgent pulse */
+    @keyframes urgentPulse{0%,100%{color:var(--danger)}50%{color:#ff8fa0}}
+    .urgent #time-display{animation:urgentPulse .5s ease infinite;}
+    .urgent .ring-progress{stroke:var(--danger);filter:drop-shadow(0 0 8px var(--danger));}
+
+    /* ── KEYBOARD HINT ── */
+    .kb-hint{
+      text-align:center;font-size:10px;color:var(--muted);letter-spacing:1px;
+      margin-bottom:16px;
+    }
+    .kb-hint kbd{
+      background:#0e0e1a;border:1px solid var(--border);border-radius:4px;
+      padding:1px 5px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);
+    }
+
+    /* ── BUTTONS ── */
+    .buttons{display:flex;gap:12px;justify-content:center;margin-bottom:20px;}
+    button{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;
+           letter-spacing:2px;text-transform:uppercase;border:none;border-radius:50px;
+           cursor:pointer;padding:12px 22px;transition:all .2s ease;}
+    #btn-start{background:var(--accent);color:#000;flex:1;box-shadow:0 0 20px rgba(0,245,196,.3);}
+    #btn-start:hover{box-shadow:0 0 30px rgba(0,245,196,.5);transform:translateY(-2px);}
+    #btn-pause{background:var(--accent2);color:#fff;flex:1;display:none;box-shadow:0 0 20px rgba(123,92,255,.3);}
+    #btn-pause:hover{box-shadow:0 0 30px rgba(123,92,255,.5);transform:translateY(-2px);}
+    #btn-lap{background:transparent;color:var(--text);border:1px solid var(--border);flex:1;}
+    #btn-lap:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-2px);}
+    #btn-lap:disabled{opacity:.3;cursor:not-allowed;transform:none;}
+    #btn-reset{background:transparent;color:var(--danger);border:1px solid var(--danger);padding:12px 20px;}
+    #btn-reset:hover{background:var(--danger);color:#fff;transform:translateY(-2px);}
+
+    /* ── LAP LIST ── */
+    .lap-section{border-top:1px solid var(--border);padding-top:16px;}
+    .lap-header{display:flex;justify-content:space-between;align-items:center;
+                font-size:11px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+    .lap-header-right{display:flex;gap:12px;}
+    #lap-list{list-style:none;max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;
+              scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+    .lap-item{display:flex;justify-content:space-between;align-items:center;
+              background:var(--lap-bg);border:1px solid var(--border);border-radius:8px;
+              padding:8px 14px;font-size:14px;animation:fadeIn .3s ease;}
+    .lap-item.fastest{border-color:var(--accent);color:var(--accent);}
+    .lap-item.slowest{border-color:var(--danger);color:var(--danger);}
+    .lap-num{color:var(--muted);font-size:12px;}
+    .lap-time{font-family:'Share Tech Mono',monospace;font-size:15px;}
+    .lap-pace{font-size:11px;margin-left:6px;}
+    .lap-pace.up{color:var(--accent);}
+    .lap-pace.down{color:var(--danger);}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+    .no-laps{text-align:center;color:var(--muted);font-size:13px;padding:16px 0;}
+
+    /* ── SUMMARY CARD ── */
+    #summary-card{
+      display:none;margin-top:16px;
+      background:linear-gradient(135deg,#0e0e22,#141428);
+      border:1px solid var(--accent2);border-radius:14px;padding:16px;
+      animation:fadeIn .4s ease;
+    }
+    #summary-card h3{
+      font-size:11px;letter-spacing:3px;text-transform:uppercase;
+      color:var(--accent2);margin-bottom:12px;text-align:center;
+    }
+    .summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .summary-item{background:var(--lap-bg);border-radius:10px;padding:10px;text-align:center;}
+    .summary-item .s-label{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:4px;}
+    .summary-item .s-val{font-family:'Share Tech Mono',monospace;font-size:16px;color:var(--text);}
+    .summary-item.best .s-val{color:var(--accent);}
+    .summary-item.worst .s-val{color:var(--danger);}
+
+    /* ── TIVA SIDE PANEL ── */
+    #tiva-panel{
+      position:fixed;right:-340px;top:50%;transform:translateY(-50%);
+      width:300px;z-index:400;display:flex;flex-direction:column;align-items:flex-start;
+      transition:right .55s cubic-bezier(0.34,1.1,0.64,1);pointer-events:none;
+    }
+    #tiva-panel.show{right:0;pointer-events:all;}
+
+    #tiva-bubble{
+      background:#fffdf5;color:#2a1f0f;border-radius:16px 16px 4px 16px;
+      padding:13px 16px;font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;
+      line-height:1.55;max-width:240px;box-shadow:0 6px 28px rgba(0,0,0,.35);
+      margin-left:10px;margin-bottom:8px;position:relative;
+    }
+    #tiva-bubble::after{content:'';position:absolute;right:-10px;top:18px;
+      border:10px solid transparent;border-left-color:#fffdf5;border-right:0;}
+    #tiva-name{font-size:10px;font-weight:700;letter-spacing:3px;color:#f9c74f;
+               text-transform:uppercase;margin-left:10px;margin-bottom:5px;
+               text-shadow:0 0 10px rgba(249,199,79,.6);}
+    #tiva-actions{display:flex;flex-wrap:wrap;gap:7px;margin-left:10px;margin-bottom:12px;}
+    .tbtn{font-family:'Rajdhani',sans-serif;font-size:11.5px;font-weight:700;
+          letter-spacing:1.5px;text-transform:uppercase;border-radius:50px;
+          padding:6px 15px;cursor:pointer;border:2px solid rgba(255,255,255,0.6);
+          background:rgba(255,255,255,.08);color:#fff;transition:all .18s;backdrop-filter:blur(6px);}
+    .tbtn:hover{background:rgba(255,255,255,.22);transform:translateY(-2px);}
+    .tbtn.yes{background:linear-gradient(135deg,#f9c74f,#f3722c);border-color:#f9c74f;
+              color:#1a0a00;box-shadow:0 0 16px rgba(249,199,79,.5);}
+    .tbtn.yes:hover{filter:brightness(1.1);transform:translateY(-2px);}
+
+    .typing{display:flex;gap:5px;align-items:center;padding:4px 0;}
+    .typing span{width:7px;height:7px;background:#888;border-radius:50%;animation:tdot 1s infinite;}
+    .typing span:nth-child(2){animation-delay:.15s;}
+    .typing span:nth-child(3){animation-delay:.3s;}
+    @keyframes tdot{0%,80%,100%{transform:translateY(0);background:#bbb}40%{transform:translateY(-6px);background:#555}}
+
+    /* Tiva SVG */
+    #tiva-svg{width:160px;height:260px;margin-left:10px;
+              filter:drop-shadow(-6px 0 20px rgba(249,199,79,.2));
+              animation:gentleBob 3s ease-in-out infinite;transform-origin:bottom center;}
+    @keyframes gentleBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-8px) rotate(1deg)}}
+
+    /* Tiva mood overlays — eyes/mouth swap based on mood */
+    #tiva-mood-happy   { display:block; }
+    #tiva-mood-excited { display:none; }
+    #tiva-mood-worried { display:none; }
+    #tiva-mood-sleepy  { display:none; }
+    #tiva-mood-celebrate { display:none; }
+
+    #tiva-fab{
+      position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:350;
+      background:linear-gradient(180deg,#f9c74f,#f3722c);border:none;
+      border-radius:12px 0 0 12px;padding:14px 10px;color:#1a0a00;
+      font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;
+      letter-spacing:2px;text-transform:uppercase;writing-mode:vertical-rl;
+      cursor:pointer;display:none;box-shadow:-4px 0 20px rgba(249,199,79,.4);
+      transition:padding .2s,box-shadow .2s;
+    }
+    #tiva-fab:hover{padding:14px 14px;box-shadow:-6px 0 28px rgba(249,199,79,.65);}
+    #tiva-fab.pulse{animation:fabP 1.8s ease infinite;}
+    @keyframes fabP{0%,100%{box-shadow:-4px 0 20px rgba(249,199,79,.4)}50%{box-shadow:-4px 0 40px rgba(249,199,79,.85)}}
+
+    /* countdown finished flash */
+    @keyframes flashBg{0%,100%{background:var(--panel)}50%{background:#1a0a14}}
+    .flash-done{animation:flashBg .4s ease 3;}
+  </style>
+</head>
+<body>
+
+<div class="container" id="main-container">
+
+  <!-- MODE TOGGLE -->
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="mode-sw" onclick="setMode('stopwatch')">⏱ Stopwatch</button>
+    <button class="mode-btn"        id="mode-cd" onclick="setMode('countdown')">⏳ Countdown</button>
+  </div>
+
+  <div class="title" id="main-title">Stopwatch</div>
+
+  <!-- COUNTDOWN SETUP (hidden in stopwatch mode) -->
+  <div id="countdown-setup">
+    <div class="cd-inputs">
+      <div class="cd-input-wrap">
+        <label>Min</label>
+        <input class="cd-input" id="cd-min" type="number" min="0" max="99" value="5"/>
+      </div>
+      <span class="cd-sep">:</span>
+      <div class="cd-input-wrap">
+        <label>Sec</label>
+        <input class="cd-input" id="cd-sec" type="number" min="0" max="59" value="0"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- RING -->
+  <div class="display-ring">
+    <svg class="ring-svg" viewBox="0 0 220 220">
+      <circle class="ring-track" cx="110" cy="110" r="100"/>
+      <circle class="ring-progress" cx="110" cy="110" r="100" id="ring"/>
+    </svg>
+    <div class="display-inner">
+      <div id="time-display">00:00:00</div>
+      <div id="ms-display">.00</div>
+      <div id="mode-label">STOPWATCH</div>
+    </div>
+  </div>
+
+  <!-- KEYBOARD HINTS -->
+  <div class="kb-hint">
+    <kbd>Space</kbd> Start/Pause &nbsp;
+    <kbd>L</kbd> Lap &nbsp;
+    <kbd>R</kbd> Reset
+  </div>
+
+  <!-- BUTTONS -->
+  <div class="buttons">
+    <button id="btn-start" onclick="startTimer()">Start</button>
+    <button id="btn-pause" onclick="pauseTimer()">Pause</button>
+    <button id="btn-lap"   onclick="recordLap()" disabled>Lap</button>
+    <button id="btn-reset" onclick="resetTimer()">Reset</button>
+  </div>
+
+  <!-- LAP SECTION -->
+  <div class="lap-section" id="lap-section">
+    <div class="lap-header">
+      <span>Lap</span>
+      <div class="lap-header-right"><span>Pace</span><span>Time</span></div>
+    </div>
+    <ul id="lap-list"><li class="no-laps">No laps recorded</li></ul>
+  </div>
+
+  <!-- SUMMARY CARD -->
+  <div id="summary-card">
+    <h3>🏁 Session Summary</h3>
+    <div class="summary-grid">
+      <div class="summary-item best">
+        <div class="s-label">🟢 Best Lap</div>
+        <div class="s-val" id="sum-best">--</div>
+      </div>
+      <div class="summary-item worst">
+        <div class="s-label">🔴 Worst Lap</div>
+        <div class="s-val" id="sum-worst">--</div>
+      </div>
+      <div class="summary-item">
+        <div class="s-label">📊 Average</div>
+        <div class="s-val" id="sum-avg">--</div>
+      </div>
+      <div class="summary-item">
+        <div class="s-label">🔢 Total Laps</div>
+        <div class="s-val" id="sum-count">--</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- TIVA PANEL -->
+<div id="tiva-panel">
+  <div id="tiva-name">✨ Tiva</div>
+  <div id="tiva-bubble"><div class="typing"><span></span><span></span><span></span></div></div>
+  <div id="tiva-actions"></div>
+
+  <svg id="tiva-svg" viewBox="0 0 160 280" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFD9B3"/>
+        <stop offset="100%" stop-color="#F5B080"/>
+      </linearGradient>
+      <linearGradient id="dress" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#e8a0c8"/>
+        <stop offset="100%" stop-color="#b85898"/>
+      </linearGradient>
+      <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2c1a0a"/>
+        <stop offset="100%" stop-color="#0e0803"/>
+      </linearGradient>
+      <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#f9c74f"/>
+        <stop offset="100%" stop-color="#f3722c"/>
+      </linearGradient>
+      <radialGradient id="cheek" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ff9999" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#ff9999" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <ellipse cx="80" cy="276" rx="36" ry="5" fill="rgba(0,0,0,0.22)"/>
+
+    <!-- Legs -->
+    <rect x="60" y="208" width="17" height="52" rx="8" fill="url(#skin)"/>
+    <rect x="83" y="208" width="17" height="52" rx="8" fill="url(#skin)"/>
+    <rect x="58" y="244" width="21" height="16" rx="6" fill="white" opacity="0.9"/>
+    <rect x="81" y="244" width="21" height="16" rx="6" fill="white" opacity="0.9"/>
+    <ellipse cx="69" cy="261" rx="14" ry="7" fill="#4a2010"/>
+    <ellipse cx="91" cy="261" rx="14" ry="7" fill="#4a2010"/>
+    <ellipse cx="69" cy="259" rx="11" ry="5" fill="#6a3020"/>
+    <ellipse cx="91" cy="259" rx="11" ry="5" fill="#6a3020"/>
+    <rect x="62" y="254" width="14" height="3" rx="1.5" fill="#3a1808"/>
+    <rect x="84" y="254" width="14" height="3" rx="1.5" fill="#3a1808"/>
+
+    <!-- Skirt -->
+    <path d="M42,185 Q80,230 118,185 L112,160 Q80,175 48,160 Z" fill="url(#dress)" opacity="0.9"/>
+    <path d="M55,165 Q70,200 80,210" stroke="rgba(255,255,255,0.25)" stroke-width="2" fill="none"/>
+
+    <!-- Torso -->
+    <rect x="52" y="118" width="56" height="55" rx="14" fill="url(#dress)"/>
+    <path d="M70,118 Q80,130 90,118" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M68,165 Q80,160 92,165 Q80,170 68,165Z" fill="url(#ribbon)" opacity="0.9"/>
+    <ellipse cx="80" cy="165" rx="4" ry="3" fill="url(#ribbon)"/>
+
+    <!-- Arms -->
+    <rect x="34" y="120" width="19" height="45" rx="9" fill="url(#dress)" transform="rotate(-15,43,142)"/>
+    <ellipse cx="30" cy="160" rx="10" ry="10" fill="url(#skin)"/>
+    <!-- Stopwatch prop -->
+    <rect x="22" y="154" width="16" height="14" rx="4" fill="#fffdf5" opacity="0.9"/>
+    <ellipse cx="30" cy="161" rx="5" ry="5" fill="none" stroke="#f9c74f" stroke-width="1.5"/>
+    <line x1="30" y1="158" x2="30" y2="161" stroke="#333" stroke-width="1.2"/>
+    <line x1="30" y1="161" x2="33" y2="163" stroke="#333" stroke-width="1.2"/>
+    <rect x="107" y="124" width="18" height="43" rx="9" fill="url(#dress)" transform="rotate(10,116,145)"/>
+    <ellipse cx="120" cy="168" rx="9" ry="9" fill="url(#skin)"/>
+
+    <!-- Neck + Head -->
+    <rect x="73" y="106" width="14" height="16" rx="6" fill="url(#skin)"/>
+    <ellipse cx="80" cy="88" rx="32" ry="34" fill="url(#skin)"/>
+
+    <!-- Hair -->
+    <path d="M48,80 Q38,130 52,200" stroke="url(#hair)" stroke-width="16" fill="none" stroke-linecap="round" opacity="0.9"/>
+    <path d="M112,80 Q122,130 108,200" stroke="url(#hair)" stroke-width="16" fill="none" stroke-linecap="round" opacity="0.9"/>
+    <ellipse cx="80" cy="66" rx="32" ry="20" fill="url(#hair)"/>
+    <path d="M48,72 Q44,90 52,105" stroke="url(#hair)" stroke-width="12" fill="none" stroke-linecap="round"/>
+    <path d="M112,72 Q116,90 108,105" stroke="url(#hair)" stroke-width="12" fill="none" stroke-linecap="round"/>
+    <path d="M52,66 Q60,52 72,64" fill="url(#hair)"/>
+    <path d="M108,66 Q100,52 88,64" fill="url(#hair)"/>
+    <path d="M62,60 Q80,48 98,60 Q80,56 62,60Z" fill="url(#hair)"/>
+    <!-- Ribbon -->
+    <path d="M56,62 Q68,56 80,60 Q68,65 56,62Z" fill="url(#ribbon)"/>
+    <path d="M104,62 Q92,56 80,60 Q92,65 104,62Z" fill="url(#ribbon)"/>
+    <ellipse cx="80" cy="60" rx="5" ry="4" fill="#f9c74f"/>
+    <path d="M76,62 Q70,72 64,78" stroke="url(#ribbon)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M84,62 Q90,72 96,78" stroke="url(#ribbon)" stroke-width="3" fill="none" stroke-linecap="round"/>
+
+    <!-- Eyebrows -->
+    <path id="eb-l" d="M62,82 Q69,78 76,81" stroke="#3a2010" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path id="eb-r" d="M84,81 Q91,78 98,82" stroke="#3a2010" stroke-width="2" fill="none" stroke-linecap="round"/>
+
+    <!-- Eyes base (always visible) -->
+    <ellipse cx="69" cy="91" rx="9" ry="10" fill="white"/>
+    <ellipse cx="91" cy="91" rx="9" ry="10" fill="white"/>
+
+    <!-- MOOD LAYERS — swapped by JS -->
+    <!-- HAPPY (default) -->
+    <g id="tiva-mood-happy">
+      <ellipse cx="69" cy="92" rx="7" ry="7" fill="#5a3010"/>
+      <ellipse cx="69" cy="92" rx="4.5" ry="4.5" fill="#1a0a00"/>
+      <ellipse cx="66" cy="89" rx="2.2" ry="2.2" fill="white"/>
+      <ellipse cx="91" cy="92" rx="7" ry="7" fill="#5a3010"/>
+      <ellipse cx="91" cy="92" rx="4.5" ry="4.5" fill="#1a0a00"/>
+      <ellipse cx="88" cy="89" rx="2.2" ry="2.2" fill="white"/>
+      <path d="M62,91 Q69,83 78,91" stroke="#2a1a08" stroke-width="1.8" fill="none"/>
+      <path d="M82,91 Q91,83 100,91" stroke="#2a1a08" stroke-width="1.8" fill="none"/>
+      <!-- Gentle smile -->
+      <path d="M71,109 Q80,116 89,109" stroke="#c06040" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </g>
+
+    <!-- EXCITED -->
+    <g id="tiva-mood-excited" display="none">
+      <!-- Big sparkling eyes -->
+      <ellipse cx="69" cy="92" rx="8" ry="9" fill="#5a3010"/>
+      <ellipse cx="69" cy="92" rx="5.5" ry="5.5" fill="#1a0a00"/>
+      <ellipse cx="65" cy="88" rx="3" ry="3" fill="white"/>
+      <ellipse cx="73" cy="87" rx="1.5" ry="1.5" fill="white"/>
+      <ellipse cx="91" cy="92" rx="8" ry="9" fill="#5a3010"/>
+      <ellipse cx="91" cy="92" rx="5.5" ry="5.5" fill="#1a0a00"/>
+      <ellipse cx="87" cy="88" rx="3" ry="3" fill="white"/>
+      <ellipse cx="95" cy="87" rx="1.5" ry="1.5" fill="white"/>
+      <path d="M62,91 Q69,82 78,91" stroke="#2a1a08" stroke-width="2" fill="none"/>
+      <path d="M82,91 Q91,82 100,91" stroke="#2a1a08" stroke-width="2" fill="none"/>
+      <!-- Big open smile -->
+      <path d="M69,108 Q80,120 91,108" stroke="#c06040" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <path d="M72,110 Q80,118 88,110" fill="white"/>
+      <line x1="80" y1="110" x2="80" y2="117" stroke="#ddd" stroke-width="1"/>
+    </g>
+
+    <!-- WORRIED -->
+    <g id="tiva-mood-worried" display="none">
+      <!-- Worried brows (angled in) -->
+      <path d="M62,80 Q69,84 76,80" stroke="#3a2010" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <path d="M84,80 Q91,84 98,80" stroke="#3a2010" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="69" cy="93" rx="7" ry="7" fill="#5a3010"/>
+      <ellipse cx="69" cy="93" rx="4" ry="4" fill="#1a0a00"/>
+      <ellipse cx="67" cy="91" rx="2" ry="2" fill="white"/>
+      <ellipse cx="91" cy="93" rx="7" ry="7" fill="#5a3010"/>
+      <ellipse cx="91" cy="93" rx="4" ry="4" fill="#1a0a00"/>
+      <ellipse cx="89" cy="91" rx="2" ry="2" fill="white"/>
+      <!-- Worried frown -->
+      <path d="M71,113 Q80,108 89,113" stroke="#c06040" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <!-- Sweat drop -->
+      <path d="M100,78 Q103,72 106,78 Q106,83 100,78" fill="#a0d8ef" opacity="0.8"/>
+    </g>
+
+    <!-- SLEEPY -->
+    <g id="tiva-mood-sleepy" display="none">
+      <!-- Half-closed eyes -->
+      <ellipse cx="69" cy="94" rx="7" ry="4" fill="#5a3010"/>
+      <ellipse cx="91" cy="94" rx="7" ry="4" fill="#5a3010"/>
+      <path d="M60,91 Q69,86 78,91" stroke="#2a1a08" stroke-width="2" fill="none"/>
+      <path d="M82,91 Q91,86 100,91" stroke="#2a1a08" stroke-width="2" fill="none"/>
+      <!-- Droopy eyelids -->
+      <path d="M60,91 Q69,98 78,91" fill="#F5B080" opacity="0.7"/>
+      <path d="M82,91 Q91,98 100,91" fill="#F5B080" opacity="0.7"/>
+      <!-- Neutral small mouth -->
+      <path d="M74,110 Q80,113 86,110" stroke="#c06040" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <!-- Zzz -->
+      <text x="104" y="76" font-size="9" fill="#a0d8ef" opacity="0.9">z
+        <animate attributeName="opacity" values="0.9;0.1;0.9" dur="1.5s" repeatCount="indefinite"/>
+      </text>
+      <text x="110" y="68" font-size="12" fill="#a0d8ef" opacity="0.7">z
+        <animate attributeName="opacity" values="0.7;0.05;0.7" dur="1.8s" repeatCount="indefinite"/>
+      </text>
+    </g>
+
+    <!-- CELEBRATE -->
+    <g id="tiva-mood-celebrate" display="none">
+      <!-- Big star eyes -->
+      <text x="60" y="98" font-size="18" fill="#f9c74f">★</text>
+      <text x="82" y="98" font-size="18" fill="#f9c74f">★</text>
+      <!-- Big grin -->
+      <path d="M67,108 Q80,122 93,108" stroke="#c06040" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M70,110 Q80,120 90,110" fill="white"/>
+      <!-- Confetti dots -->
+      <circle cx="108" cy="68" r="3" fill="#f9c74f"><animate attributeName="cy" values="68;60;68" dur="1s" repeatCount="indefinite"/></circle>
+      <circle cx="118" cy="80" r="2" fill="#00f5c4"><animate attributeName="cy" values="80;72;80" dur=".8s" repeatCount="indefinite"/></circle>
+      <circle cx="104" cy="88" r="2.5" fill="#ff4d6d"><animate attributeName="cy" values="88;80;88" dur="1.2s" repeatCount="indefinite"/></circle>
+    </g>
+
+    <!-- Cheeks (always) -->
+    <ellipse cx="58" cy="100" rx="10" ry="6" fill="url(#cheek)"/>
+    <ellipse cx="102" cy="100" rx="10" ry="6" fill="url(#cheek)"/>
+
+    <!-- Nose -->
+    <path d="M79,101 Q80,104 81,101" stroke="#c07850" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+
+    <!-- Sparkles -->
+    <circle cx="128" cy="70" r="3" fill="#f9c74f" opacity="0.9">
+      <animate attributeName="opacity" values="0.9;0.1;0.9" dur="1.8s" repeatCount="indefinite"/>
+      <animate attributeName="r" values="3;5;3" dur="1.8s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="138" cy="90" r="2" fill="#00f5c4" opacity="0.7">
+      <animate attributeName="opacity" values="0.7;0.05;0.7" dur="1.2s" repeatCount="indefinite"/>
+    </circle>
+    <text x="122" y="66" font-size="10" fill="#f9c74f" opacity="0.9">✦
+      <animate attributeName="opacity" values="0.9;0.2;0.9" dur="1.5s" repeatCount="indefinite"/>
+    </text>
+  </svg>
+</div>
+
+<button id="tiva-fab" onclick="callTiva()">✨ Tiva</button>
+
+<script>
+  /* ══════════════════════════════════════
+     AUDIO — Web Audio API (no files needed)
+  ══════════════════════════════════════ */
+  const AC = new (window.AudioContext || window.webkitAudioContext)();
+
+  function playTone(freq, type, dur, vol=0.3) {
+    try {
+      const o = AC.createOscillator();
+      const g = AC.createGain();
+      o.connect(g); g.connect(AC.destination);
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, AC.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+      o.start(); o.stop(AC.currentTime + dur);
+    } catch(e){}
+  }
+
+  function soundStart()   { playTone(520,'sine',.15,.25); setTimeout(()=>playTone(660,'sine',.15,.2),120); }
+  function soundPause()   { playTone(400,'sine',.2,.2); }
+  function soundLap()     { playTone(880,'sine',.08,.2); setTimeout(()=>playTone(1046,'sine',.15,.18),90); }
+  function soundReset()   { playTone(300,'sine',.3,.15); }
+  function soundFinish()  {
+    [523,659,784,1047].forEach((f,i)=>setTimeout(()=>playTone(f,'sine',.2,.25),i*100));
+  }
+  function soundCountdownBeep(){ playTone(1000,'square',.1,.15); }
+
+  /* ══════════════════════════════════════
+     STATE
+  ══════════════════════════════════════ */
+  let mode = 'stopwatch';   // 'stopwatch' | 'countdown'
+  let intervalId=null, running=false;
+  let startTime=0, elapsedTime=0, lapStartTime=0, laps=[];
+  let cdTotal=0;            // countdown total ms set by user
+  let cdRemaining=0;        // countdown remaining ms
+  let lastBeepSec = -1;     // for countdown beep at 3,2,1
+
+  /* ══════════════════════════════════════
+     MODE SWITCH
+  ══════════════════════════════════════ */
+  function setMode(m) {
+    if(running) return;
+    mode = m;
+    resetTimer(true);
+    document.getElementById('mode-sw').classList.toggle('active', m==='stopwatch');
+    document.getElementById('mode-cd').classList.toggle('active', m==='countdown');
+    document.getElementById('countdown-setup').style.display = m==='countdown'?'block':'none';
+    document.getElementById('lap-section').style.display = m==='stopwatch'?'block':'none';
+    document.getElementById('btn-lap').style.display = m==='stopwatch'?'':'none';
+    document.getElementById('main-title').textContent = m==='stopwatch'?'Stopwatch':'Countdown Timer';
+    document.getElementById('mode-label').textContent = m==='stopwatch'?'STOPWATCH':'COUNTDOWN';
+    document.getElementById('ms-display').style.display = m==='stopwatch'?'':'none';
+    document.getElementById('summary-card').style.display='none';
+    if(m==='countdown') {
+      document.getElementById('time-display').textContent='00:05:00';
+      document.getElementById('ring').style.strokeDashoffset=0;
+    }
+    tivaSay(m==='stopwatch'?'welcome':'cdWelcome');
+  }
+
+  /* ══════════════════════════════════════
+     STOPWATCH
+  ══════════════════════════════════════ */
+  function startTimer() {
+    if(AC.state==='suspended') AC.resume();
+    if(mode==='countdown') { startCountdown(); return; }
+    if(running) return;
+    running=true;
+    startTime = Date.now()-elapsedTime;
+    if(!lapStartTime) lapStartTime=startTime;
+    intervalId=setInterval(updateStopwatch,10);
+    document.getElementById('btn-start').style.display='none';
+    document.getElementById('btn-pause').style.display='flex';
+    document.getElementById('btn-lap').disabled=false;
+    soundStart();
+    setTivaMood('excited');
+    tivaSay('running');
+  }
+
+  function pauseTimer() {
+    if(mode==='countdown') { pauseCountdown(); return; }
+    if(!running) return;
+    running=false;
+    clearInterval(intervalId);
+    elapsedTime=Date.now()-startTime;
+    document.getElementById('btn-start').style.display='flex';
+    document.getElementById('btn-pause').style.display='none';
+    soundPause();
+    setTivaMood('sleepy');
+    tivaSay('paused');
+  }
+
+  function resetTimer(silent=false) {
+    clearInterval(intervalId);
+    running=false;
+
+    if(mode==='countdown') {
+      cdRemaining=0; lastBeepSec=-1;
+      document.getElementById('main-container').classList.remove('urgent','flash-done');
+      document.getElementById('ring').style.strokeDashoffset=0;
+      document.getElementById('time-display').textContent=
+        formatCd(getCdSetMs());
+    } else {
+      elapsedTime=0;startTime=0;lapStartTime=0;
+      document.getElementById('time-display').textContent='00:00:00';
+      document.getElementById('ms-display').textContent='.00';
+      document.getElementById('ring').style.strokeDashoffset=628;
+    }
+
+    document.getElementById('btn-start').style.display='flex';
+    document.getElementById('btn-pause').style.display='none';
+    document.getElementById('btn-lap').disabled=true;
+
+    if(mode==='stopwatch') {
+      // Show summary if there were laps
+      if(!silent && laps.length>0) showSummary();
+      laps=[];
+      document.getElementById('lap-list').innerHTML='<li class="no-laps">No laps recorded</li>';
+    }
+
+    if(!silent) {
+      soundReset();
+      setTivaMood('happy');
+      tivaSay(mode==='stopwatch'?'reset':'cdReset');
+    }
+  }
+
+  function recordLap() {
+    if(!running||mode!=='stopwatch') return;
+    const now=Date.now();
+    laps.push(now-lapStartTime);
+    lapStartTime=now;
+    renderLaps();
+    soundLap();
+    setTivaMood('celebrate');
+    tivaSay('lapDone');
+    setTimeout(()=>setTivaMood('excited'),2000);
+  }
+
+  function updateStopwatch() {
+    const now=Date.now()-startTime;
+    const pad=n=>String(n).padStart(2,'0');
+    document.getElementById('time-display').textContent=
+      `${pad(Math.floor(now/3600000))}:${pad(Math.floor(now/60000)%60)}:${pad(Math.floor(now/1000)%60)}`;
+    document.getElementById('ms-display').textContent=`.${pad(Math.floor((now%1000)/10))}`;
+    document.getElementById('ring').style.strokeDashoffset=628-628*((Math.floor(now/1000)%60)/60);
+  }
+
+  function renderLaps() {
+    if(!laps.length)return;
+    const list=document.getElementById('lap-list');
+    const fastest=Math.min(...laps),slowest=laps.length>1?Math.max(...laps):null;
+    const avg=laps.reduce((a,b)=>a+b,0)/laps.length;
+    list.innerHTML='';
+    [...laps].reverse().forEach((ms,i)=>{
+      const li=document.createElement('li');
+      const isFastest=ms===fastest, isSlowest=ms===slowest;
+      li.className='lap-item'+(isFastest?' fastest':isSlowest?' slowest':'');
+      const diff=ms-avg;
+      const paceClass=diff<0?'up':'down';
+      const paceIcon=diff<0?'↑ faster':'↓ slower';
+      const paceHtml=laps.length>1?`<span class="lap-pace ${paceClass}">${paceIcon}</span>`:'';
+      li.innerHTML=`<span class="lap-num">Lap ${laps.length-i}</span>
+                    <div style="display:flex;align-items:center;gap:6px">${paceHtml}<span class="lap-time">${fmtMs(ms)}</span></div>`;
+      list.appendChild(li);
+    });
+  }
+
+  function showSummary() {
+    if(!laps.length){document.getElementById('summary-card').style.display='none';return;}
+    const fastest=Math.min(...laps),slowest=Math.max(...laps);
+    const avg=laps.reduce((a,b)=>a+b,0)/laps.length;
+    document.getElementById('sum-best').textContent=fmtMs(fastest);
+    document.getElementById('sum-worst').textContent=fmtMs(slowest);
+    document.getElementById('sum-avg').textContent=fmtMs(avg);
+    document.getElementById('sum-count').textContent=laps.length;
+    document.getElementById('summary-card').style.display='block';
+    setTivaMood('celebrate');
+    tivaSay('summary');
+  }
+
+  /* ══════════════════════════════════════
+     COUNTDOWN
+  ══════════════════════════════════════ */
+  function getCdSetMs() {
+    const m=parseInt(document.getElementById('cd-min').value)||0;
+    const s=parseInt(document.getElementById('cd-sec').value)||0;
+    return (m*60+s)*1000;
+  }
+
+  function startCountdown() {
+    if(running) return;
+    cdTotal = getCdSetMs();
+    if(cdTotal<=0) return;
+    if(cdRemaining<=0) cdRemaining=cdTotal;
+    running=true;lastBeepSec=-1;
+    startTime=Date.now();
+    intervalId=setInterval(updateCountdown,50);
+    document.getElementById('btn-start').style.display='none';
+    document.getElementById('btn-pause').style.display='flex';
+    document.getElementById('main-container').classList.remove('urgent');
+    soundStart();
+    setTivaMood('excited');
+  }
+
+  function pauseCountdown() {
+    if(!running)return;
+    running=false;
+    cdRemaining -= Date.now()-startTime;
+    clearInterval(intervalId);
+    document.getElementById('btn-start').style.display='flex';
+    document.getElementById('btn-pause').style.display='none';
+    soundPause();
+    setTivaMood('sleepy');
+    tivaSay('paused');
+  }
+
+  function updateCountdown() {
+    const elapsed=Date.now()-startTime;
+    const rem=Math.max(0, cdRemaining-elapsed);
+    const totalMs=getCdSetMs();
+    const pad=n=>String(n).padStart(2,'0');
+    document.getElementById('time-display').textContent=formatCd(rem);
+    // Ring goes from full (0 offset) to empty (628)
+    const progress=rem/totalMs;
+    document.getElementById('ring').style.strokeDashoffset=628-(628*progress);
+
+    // Urgent red at ≤10s
+    const secsLeft=Math.ceil(rem/1000);
+    if(rem<=10000) document.getElementById('main-container').classList.add('urgent');
+
+    // Beep at 3,2,1
+    if(secsLeft<=3 && secsLeft!==lastBeepSec && rem>0) {
+      soundCountdownBeep(); lastBeepSec=secsLeft;
+    }
+
+    if(rem<=0) {
+      clearInterval(intervalId); running=false;
+      document.getElementById('btn-start').style.display='flex';
+      document.getElementById('btn-pause').style.display='none';
+      document.getElementById('time-display').textContent='00:00:00';
+      soundFinish();
+      document.getElementById('main-container').classList.add('flash-done');
+      setTimeout(()=>document.getElementById('main-container').classList.remove('urgent','flash-done'),1500);
+      setTivaMood('celebrate');
+      tivaSay('cdDone');
+      cdRemaining=0;
+    }
+  }
+
+  function formatCd(ms) {
+    const pad=n=>String(n).padStart(2,'0');
+    const h=Math.floor(ms/3600000);
+    const m=Math.floor(ms/60000)%60;
+    const s=Math.floor(ms/1000)%60;
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  /* ══════════════════════════════════════
+     HELPERS
+  ══════════════════════════════════════ */
+  function fmtMs(ms) {
+    const pad=n=>String(n).padStart(2,'0');
+    return `${pad(Math.floor(ms/60000))}:${pad(Math.floor(ms/1000)%60)}.${pad(Math.floor((ms%1000)/10))}`;
+  }
+
+  /* ══════════════════════════════════════
+     KEYBOARD SHORTCUTS
+  ══════════════════════════════════════ */
+  document.addEventListener('keydown', e => {
+    // Don't fire when typing in inputs
+    if(e.target.tagName==='INPUT') return;
+    if(e.code==='Space') {
+      e.preventDefault();
+      running ? (mode==='stopwatch'?pauseTimer():pauseCountdown()) : startTimer();
+    }
+    if(e.code==='KeyL' && mode==='stopwatch') recordLap();
+    if(e.code==='KeyR') resetTimer();
+  });
+
+  /* ══════════════════════════════════════
+     TIVA MOOD
+  ══════════════════════════════════════ */
+  const moods = ['happy','excited','worried','sleepy','celebrate'];
+  function setTivaMood(mood) {
+    moods.forEach(m => {
+      document.getElementById('tiva-mood-'+m).setAttribute('display', m===mood?'block':'none');
+    });
+  }
+
+  /* ══════════════════════════════════════
+     TIVA SCRIPTS
+  ══════════════════════════════════════ */
+  const SCRIPTS = {
+    welcome:{
+      text:"Hi there! 🌸 I'm Tiva! Ready to start the stopwatch?",
+      actions:[
+        {label:"Yes please!",yes:true,fn(){startTimer();tivaSay('running');}},
+        {label:"Not yet",fn(){tivaSay('standby');}}
+      ]
+    },
+    standby:{
+      text:"Of course~ Take your time! I'll be right here 🌼",
+      actions:[
+        {label:"Ready now!",yes:true,fn(){startTimer();}},
+        {label:"Dismiss",fn(){dismissTiva();}}
+      ]
+    },
+    running:{
+      text:"Timer is going! ⏱ Want me to record a lap?",
+      actions:[
+        {label:"Record lap",yes:true,fn(){recordLap();}},
+        {label:"Pause",fn(){pauseTimer();}},
+        {label:"I'm fine",fn(){dismissTiva();}}
+      ]
+    },
+    lapDone:{
+      msg(){return `Lap ${laps.length} saved! ✨ ${fmtMs(laps[laps.length-1])} — great pace!`;},
+      actions:[
+        {label:"Another lap",yes:true,fn(){recordLap();}},
+        {label:"Pause now",fn(){pauseTimer();}},
+        {label:"I'm done",fn(){dismissTiva();}}
+      ]
+    },
+    paused:{
+      text:"Taking a little break? 🍃 What would you like to do?",
+      actions:[
+        {label:"Resume!",yes:true,fn(){startTimer();}},
+        {label:"Reset",fn(){resetTimer();}},
+        {label:"Done",fn(){dismissTiva();}}
+      ]
+    },
+    reset:{
+      text:"All cleared! 🌟 Ready for a fresh start?",
+      actions:[
+        {label:"Start fresh!",yes:true,fn(){startTimer();}},
+        {label:"Not now",fn(){dismissTiva();}}
+      ]
+    },
+    summary:{
+      text:"Great session! 🏁 Check out your lap summary below~",
+      actions:[
+        {label:"Start again!",yes:true,fn(){startTimer();}},
+        {label:"Nice!",fn(){dismissTiva();}}
+      ]
+    },
+    cdWelcome:{
+      text:"Ooh, countdown mode! ⏳ Set your time above and I'll cheer you on!",
+      actions:[
+        {label:"Let's go!",yes:true,fn(){startTimer();}},
+        {label:"Not yet",fn(){dismissTiva();}}
+      ]
+    },
+    cdDone:{
+      text:"TIME'S UP! 🎉 You did it! Amazing work~! ✨",
+      actions:[
+        {label:"Again!",yes:true,fn(){resetTimer(true);startTimer();}},
+        {label:"Yay!",fn(){dismissTiva();}}
+      ]
+    },
+    cdReset:{
+      text:"Reset! 🌸 Change the time or start again whenever you're ready!",
+      actions:[
+        {label:"Start!",yes:true,fn(){startTimer();}},
+        {label:"Ok!",fn(){dismissTiva();}}
+      ]
+    },
+    reopen:{
+      msg(){
+        if(mode==='countdown') return running?"Counting down! 💫 You're doing great!":"Paused~ Ready to continue?";
+        return running?"Still timing! 🌸 Want to save a lap?"
+               :elapsedTime>0?"You're on a break~ Continue?":"Hello again! 🌼 Ready?";
+      },
+      actions(){
+        if(mode==='countdown') return running
+          ?[{label:"Pause",fn(){pauseTimer();}},{label:"Reset",fn(){resetTimer();}},{label:"Ok!",fn(){dismissTiva();}}]
+          :[{label:"Resume!",yes:true,fn(){startTimer();}},{label:"Reset",fn(){resetTimer();}}];
+        return running
+          ?[{label:"Save lap",yes:true,fn(){recordLap();}},{label:"Pause",fn(){pauseTimer();}},{label:"I'm good",fn(){dismissTiva();}}]
+          :elapsedTime>0
+            ?[{label:"Resume",yes:true,fn(){startTimer();}},{label:"Reset",fn(){resetTimer();}}]
+            :[{label:"Start!",yes:true,fn(){startTimer();}},{label:"Later",fn(){dismissTiva();}}];
+      }
+    }
+  };
+
+  function tivaSay(key) {
+    const s=SCRIPTS[key]; if(!s) return;
+    showTiva();
+    const bub=document.getElementById('tiva-bubble');
+    const act=document.getElementById('tiva-actions');
+    bub.innerHTML='<div class="typing"><span></span><span></span><span></span></div>';
+    act.innerHTML='';
+    setTimeout(()=>{
+      const text=typeof s.msg==='function'?s.msg():(s.text||'');
+      const actions=typeof s.actions==='function'?s.actions():(s.actions||[]);
+      bub.textContent=text;
+      actions.forEach(a=>{
+        const btn=document.createElement('button');
+        btn.className='tbtn'+(a.yes?' yes':'');
+        btn.textContent=a.label;
+        btn.onclick=a.fn;
+        act.appendChild(btn);
+      });
+    },850);
+  }
+
+  function showTiva(){
+    document.getElementById('tiva-panel').classList.add('show');
+    document.getElementById('tiva-fab').style.display='none';
+  }
+  function dismissTiva(){
+    document.getElementById('tiva-panel').classList.remove('show');
+    const fab=document.getElementById('tiva-fab');
+    setTimeout(()=>{fab.style.display='block';fab.classList.add('pulse');},500);
+  }
+  function callTiva(){
+    document.getElementById('tiva-fab').classList.remove('pulse');
+    tivaSay('reopen');
+  }
+
+  window.addEventListener('load',()=>setTimeout(()=>tivaSay('welcome'),800));
+</script>
+</body>
+</html>
